@@ -28,8 +28,8 @@ editing crew and custom fields.
 
 ## Requirements
 
-A web-logbook server, **4.0.0 to 4.10.0 or any 5.x**, reachable over HTTPS. Plain HTTP is only accepted on a local network.
-On a server version that has not been validated, the app stays read-only.
+A web-logbook server, **version 4.x or 5.x**, reachable over HTTPS. Plain HTTP is only accepted on a local network.
+If the app does not know your server version yet, it stays read-only to protect your data.
 
 ## Install
 
