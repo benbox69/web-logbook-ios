@@ -1,0 +1,3 @@
+// Signing is personal: copy Signing.local.example.xcconfig to Signing.local.xcconfig (ignored by git).
+// Simulator builds work without it.
+#include? "Signing.local.xcconfig"

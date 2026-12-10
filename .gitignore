@@ -1,0 +1,7 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Personal signing settings
+Config/Signing.local.xcconfig
