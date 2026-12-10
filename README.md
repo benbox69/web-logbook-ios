@@ -21,10 +21,40 @@ Written in SwiftUI, no third-party dependency, iOS 18 or later, English and Fren
 
 **Offline**: the last loaded flights, licences, currency rules and aircraft stay readable without a network. Editing needs the server.
 
-**Not available in the app** (use the web interface): import and export, GPS tracks, signatures, adding attachments to flights,
-editing crew and custom fields.
-
 **Privacy**: your data goes to your server only. No analytics, no tracking; maps come from Apple Maps. See [PRIVACY.md](PRIVACY.md).
+
+## Roadmap
+
+What the web interface does and the app does not do yet. No dates, and the order may change.
+Ideas are welcome in the [issues](https://github.com/benbox69/web-logbook-ios/issues).
+
+**Next, on iPhone and iPad**
+
+- Crew: add, edit and remove the people on a flight (read-only today)
+- Custom fields: fill them in from the flight form (read-only today)
+- Attachments: add a photo or a PDF to a flight, or delete it
+- GPS tracks: import a track and show it on the map
+- Signatures: show a flight's signature, have an instructor sign on screen
+- Time and date formats: follow the server settings, including FAA decimal time
+
+**Later**
+
+- Export: PDF (A4 and A5) and CSV
+- People: list, details and flights made together
+- Airports: search the database, manage custom airports
+- Previous experience included in the totals
+- Statistics: totals for custom fields
+
+**Mac app**
+
+- A native Mac app with the same features, a flight table, menus and keyboard shortcuts
+- Edit several flights at once in the table
+- CSV import with column mapping
+
+**Low priority** (use the web interface)
+
+- Create custom fields, choose the column layout, set up the PDF pages
+- Back up and restore the database, update the airport database, account settings and user profiles
 
 ## Requirements
 
