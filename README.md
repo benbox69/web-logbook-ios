@@ -3,6 +3,8 @@
 A native iPhone and iPad client for [web-logbook](https://github.com/vsimakhin/web-logbook), the self-hosted pilot logbook.
 Written in SwiftUI, no third-party dependency, iOS 18 or later, English and French.
 
+<a href="https://apps.apple.com/app/id6830904745"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us" alt="Download on the App Store" height="60"></a>
+
 > Unofficial project, not affiliated with web-logbook. Please report app issues here, not to the web-logbook project.
 > The app is a convenience tool: always check your licences and currency against official sources.
 
