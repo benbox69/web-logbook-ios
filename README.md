@@ -63,6 +63,8 @@ If the app does not know your server version yet, it stays read-only to protect 
 
 ## Install
 
+**App Store** (free): https://apps.apple.com/app/id6830904745
+
 **TestFlight beta**: https://testflight.apple.com/join/5wKb9HZZ
 
 **From source** (Xcode 26 or later):
