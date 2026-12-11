@@ -1,14 +1,22 @@
+<div align="center">
+
+<img src="WebLogbook-UI/Assets.xcassets/AppIcon.appiconset/icon.png" alt="App icon" width="110">
+
 # Logbook for web-logbook
 
-A native iPhone and iPad client for [web-logbook](https://github.com/vsimakhin/web-logbook), the self-hosted pilot logbook.
-Written in SwiftUI, no third-party dependency, iOS 18 or later, English and French.
+**Your self-hosted pilot logbook, on iPhone and iPad.**<br>
+A native app for [web-logbook](https://github.com/vsimakhin/web-logbook). Free, in English and French.
 
 <a href="https://apps.apple.com/app/id6830904745"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us" alt="Download on the App Store" height="60"></a>
 
-> Unofficial project, not affiliated with web-logbook. Please report app issues here, not to the web-logbook project.
-> The app is a convenience tool: always check your licences and currency against official sources.
+iOS 18 or later · needs your own web-logbook server
 
 ![Flights, map, flight detail, statistics, licensing and flight form screens](docs/images/app-screens.png)
+
+</div>
+
+> Unofficial project, not affiliated with web-logbook. Please report app issues here, not to the web-logbook project.
+> The app is a convenience tool: always check your licences and currency against official sources.
 
 ## Features
 
@@ -69,7 +77,7 @@ If the app does not know your server version yet, it stays read-only to protect 
 
 **TestFlight beta**: https://testflight.apple.com/join/5wKb9HZZ
 
-**From source** (Xcode 26 or later):
+**From source** (SwiftUI, no third-party dependency, Xcode 26 or later):
 
 ```sh
 git clone https://github.com/benbox69/web-logbook-ios.git
