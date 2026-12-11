@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="WebLogbook-UI/Assets.xcassets/AppIcon.appiconset/icon.png" alt="App icon" width="110">
+<img src="docs/images/app-icon.png" alt="App icon" width="110">
 
 # Logbook for web-logbook
 
