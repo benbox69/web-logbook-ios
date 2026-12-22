@@ -37,6 +37,9 @@ nonisolated struct StatsFilter: Equatable, Sendable {
         return n
     }
 
+    /// Idem sans la période, qui se choisit en haut de la page
+    var criteriaCount: Int { activeCount - (dateRange == nil ? 0 : 1) }
+
     /// Catégories par immatriculation, en minuscules (`/api/aircraft/list`, catégories séparées par des virgules)
     static func categoryMap(from aircrafts: [AircraftRecord]) -> [String: Set<String>] {
         var map: [String: Set<String>] = [:]

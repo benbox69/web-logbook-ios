@@ -69,6 +69,7 @@ struct EditAircraftSheet: View {
             }
             .navigationTitle(aircraft.reg)
             .navigationBarTitleDisplayMode(.inline)
+            .desktopSheetSize()
             .themedPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
@@ -133,6 +134,7 @@ struct EditTypeSheet: View {
             }
             .navigationTitle(type.model)
             .navigationBarTitleDisplayMode(.inline)
+            .desktopSheetSize()
             .themedPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }

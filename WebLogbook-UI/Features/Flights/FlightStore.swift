@@ -21,8 +21,18 @@ final class FlightStore {
 
     init(api: APIClient) { self.api = api }
 
+    /// Le chargement continue même si l'écran qui l'a demandé disparaît : sinon la requête annulée s'afficherait comme une
+    /// panne du serveur. Un second appel attend le chargement en cours.
     func load() async {
-        guard !isLoading else { return }
+        if let loading { return await loading.value }
+        let task = Task { await fetch() }
+        loading = task
+        await task.value
+        loading = nil
+    }
+    private var loading: Task<Void, Never>?
+
+    private func fetch() async {
         isLoading = true
         defer { isLoading = false }
         do {

@@ -15,7 +15,7 @@ struct AircraftDetailView: View {
         if let aircraft = aircraftStore.aircraft(reg: reg) {
             let usage = AircraftUsage.byRegistration(store.flights)[reg] ?? AircraftUsage()
             let recent = store.flights.filter { $0.aircraft.reg == reg }.prefix(8)
-            List {
+            PageList {
                 Section {
                     LabeledContent("Type", value: aircraft.model.isEmpty ? "—" : aircraft.model)
                     LabeledContent("Catégories", value: CategoryList.split(aircraft.category).joined(separator: ", ").nonEmpty ?? "—")
@@ -36,9 +36,10 @@ struct AircraftDetailView: View {
                 if !recent.isEmpty {
                     Section("Derniers vols") {
                         ForEach(Array(recent)) { f in
-                            NavigationLink(value: FlightRoute(id: f.uuid)) { FlightRow(flight: f) }
+                            NavigationLink(value: FlightRoute(id: f.uuid)) { FlightRow(flight: f) }.desktopRowLink()
                         }
                     }
+                    .desktopSection(.tiles)
                 }
             }
             .navigationTitle(aircraft.reg)
@@ -70,7 +71,7 @@ struct AircraftTypeDetailView: View {
         if let type = aircraftStore.type(model: model) {
             let usage = AircraftUsage.byRegistration(store.flights)
             let members = aircraftStore.aircrafts.filter { $0.model == model }
-            List {
+            PageList {
                 Section("Catégories") {
                     if type.categories.isEmpty { Text("Aucune").foregroundStyle(.secondary) }
                     ForEach(type.categories, id: \.self) { Text($0) }
@@ -89,8 +90,10 @@ struct AircraftTypeDetailView: View {
                         NavigationLink(value: AircraftRoute.aircraft(a.reg)) {
                             LabeledContent(a.reg, value: Duration.display(usage[a.reg]?.minutes ?? 0))
                         }
+                        .desktopRowLink()
                     }
                 }
+                .desktopSection(.tiles)
             }
             .navigationTitle(type.model)
             .navigationBarTitleDisplayMode(.inline)

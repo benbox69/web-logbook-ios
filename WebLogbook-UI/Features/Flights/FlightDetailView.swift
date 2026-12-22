@@ -14,11 +14,35 @@ struct FlightDetailView: View {
     @State private var crew: [CrewMember] = []
     @State private var attachments: [AttachmentInfo] = []
 
-    init(flightID: String) { _currentID = State(initialValue: flightID) }
+    /// Appelé quand les flèches changent de vol (sur Mac, pour suivre la sélection de la liste)
+    var onMove: ((String) -> Void)?
+    /// Mac : le vol est affiché dans le panneau de droite, avec son propre bandeau (titre, flèches, actions)
+    var embedded = false
+
+    init(flightID: String, embedded: Bool = false, onMove: ((String) -> Void)? = nil) {
+        _currentID = State(initialValue: flightID)
+        self.embedded = embedded
+        self.onMove = onMove
+    }
 
     private var flight: Flight? { store.flight(id: currentID) }
 
     var body: some View {
+        #if os(macOS)
+        if embedded, let flight {
+            VStack(spacing: 0) {
+                macHeader(flight)
+                pageBody
+            }
+        } else {
+            pageBody
+        }
+        #else
+        pageBody
+        #endif
+    }
+
+    private var pageBody: some View {
         Group {
             if let flight {
                 content(flight)
@@ -34,7 +58,8 @@ struct FlightDetailView: View {
             attachments = await store.attachments(for: currentID)
             if store.customFieldDefinitions.isEmpty { await store.loadCustomFields() }
         }
-        .navigationTitle(flight.map { String(localized: "Vol n° \($0.recordNumber)") } ?? String(localized: "Vol"))
+        .navigationTitle(embedded ? String(localized: "Mes vols")
+                         : flight.map { String(localized: "Vol n° \($0.recordNumber)") } ?? String(localized: "Vol"))
         .sheet(isPresented: $showMap) {
             if let f = flight {
                 NavigationStack {
@@ -47,7 +72,7 @@ struct FlightDetailView: View {
             }
         }
         .toolbar {
-            if let flight {
+            if let flight, !embedded {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // « précédent » = plus ancien, « suivant » = plus récent (ordre du serveur)
                     Button { move(to: flight.prevUuid) } label: { Image(systemName: "chevron.left") }
@@ -105,20 +130,23 @@ struct FlightDetailView: View {
     private func move(to id: String) {
         guard store.flight(id: id) != nil else { return }
         currentID = id
+        onMove?(id)
     }
 
     // MARK: - Contenu
 
     @ViewBuilder private func content(_ f: Flight) -> some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(routeTitle(f)).font(.title2.bold())
-                    Text(f.dateValue?.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(.current)).firstUppercased ?? f.date)
-                        .foregroundStyle(.secondary)
-                    Text(Duration.display(f.totalMinutes)).font(.largeTitle.bold()).padding(.top, 2)
+        PageList {
+            if !embedded {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(routeTitle(f)).font(.title2.bold())
+                        Text(f.dateValue?.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(.current)).firstUppercased ?? f.date)
+                            .foregroundStyle(.secondary)
+                        Text(Duration.display(f.totalMinutes)).font(.largeTitle.bold()).padding(.top, 2)
+                    }
+                    .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
             }
 
             if f.isSimulator {
@@ -133,7 +161,7 @@ struct FlightDetailView: View {
                     if f.distance > 0 { row("Distance", "\(Int(f.distance.rounded())) NM") }
                 }
                 if routeCoordinates(f) != nil {
-                    Section("Carte") { routeMap(f).onTapGesture { showMap = true } }
+                    Section("Carte") { routeMap(f).onTapGesture { showMap = true } }.desktopSection(.wide)
                 }
                 Section("Aéronef") {
                     row("Type", f.aircraft.model)
@@ -226,7 +254,7 @@ struct FlightDetailView: View {
                 Marker(withFlag(f.arrival.place), systemImage: "airplane.arrival", coordinate: b).tint(.red)
             }
             .mapStyle(.standard(elevation: .flat))
-            .frame(height: interactive ? nil : 200)
+            .mapPreviewHeight(interactive ? nil : 200)
             .clipShape(RoundedRectangle(cornerRadius: interactive ? 0 : 10))
             .listRowInsets(EdgeInsets())
             .accessibilityIdentifier("route-map")
@@ -253,3 +281,94 @@ struct FlightDetailView: View {
         if minutes > 0 { LabeledContent(label, value: Duration.display(minutes)) }
     }
 }
+
+private extension View {
+    /// Hauteur de l'aperçu de carte ; sur Mac, elle suit celle de la fenêtre
+    @ViewBuilder func mapPreviewHeight(_ height: CGFloat?) -> some View {
+        #if os(macOS)
+        if height == nil { self } else {
+            modifier(RefitOnResize())
+                .containerRelativeFrame(.vertical) { available, _ in max(240, available * 0.52) }
+        }
+        #else
+        frame(height: height)
+        #endif
+    }
+}
+
+#if os(macOS)
+/// Recrée l'aperçu de carte quand sa taille change nettement : sinon le cadrage initial reste et coupe le trajet
+private struct RefitOnResize: ViewModifier {
+    @State private var step = 0
+    func body(content: Content) -> some View {
+        content.id(step)
+            .onGeometryChange(for: Int.self) { Int($0.size.width / 60) * 1000 + Int($0.size.height / 60) } action: { step = $0 }
+    }
+}
+
+// MARK: - Mac : bandeau du panneau de détail
+
+extension FlightDetailView {
+    /// Trajet à gauche, chiffres clés puis flèches et actions à droite ; les chiffres passent dessous si la place manque
+    fileprivate func macHeader(_ f: Flight) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) {
+                macTitle(f)
+                Spacer(minLength: 12)
+                macStats(f)
+                macActions(f)
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack { macTitle(f); Spacer(minLength: 12); macActions(f) }
+                macStats(f)
+            }
+        }
+        .padding(.horizontal, 24).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.background)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private func macTitle(_ f: Flight) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(routeTitle(f)).font(.title.bold())
+            Text(f.dateValue?.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(.current)).firstUppercased ?? f.date)
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+    }
+
+    private func macStats(_ f: Flight) -> some View {
+        HStack(spacing: 26) {
+            HeaderStat(title: "Durée", value: Duration.display(f.totalMinutes))
+            if f.distance > 0 { HeaderStat(title: "Distance", value: "\(Int(f.distance.rounded())) NM") }
+            if f.nightMinutes > 0 { HeaderStat(title: "Nuit", value: Duration.display(f.nightMinutes)) }
+            if !f.isSimulator { HeaderStat(title: "Atterrissages", value: "\(f.landings.day + f.landings.night)") }
+        }
+    }
+
+    private func macActions(_ f: Flight) -> some View {
+        // « précédent » = plus ancien, « suivant » = plus récent (ordre du serveur)
+        HStack(spacing: 4) {
+            Button { move(to: f.prevUuid) } label: { Image(systemName: "chevron.left") }
+                .disabled(store.flight(id: f.prevUuid) == nil).help("Vol précédent")
+            Button { move(to: f.nextUuid) } label: { Image(systemName: "chevron.right") }
+                .disabled(store.flight(id: f.nextUuid) == nil).help("Vol suivant")
+            actionsMenu(f).menuStyle(.borderlessButton).fixedSize()
+        }
+        .controlSize(.large)
+    }
+}
+
+private struct HeaderStat: View {
+    let title: LocalizedStringKey
+    let value: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title2.bold()).monospacedDigit()
+        }
+        .fixedSize()
+    }
+}
+#endif

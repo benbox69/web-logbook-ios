@@ -1,227 +1,153 @@
 import SwiftUI
-import Charts
 
+/// Vols de la sélection, ouverts depuis la page Statistiques
+private struct StatsFlightsRoute: Hashable { let ids: [String] }
+
+/// Statistiques : une période (avec retour en arrière), des filtres, une grandeur au choix, puis le détail et les classements
 struct StatisticsView: View {
     @Environment(FlightStore.self) private var store
     @Environment(ValidityStore.self) private var validity
-    @State private var period: StatsPeriod = .thisYear
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var window = StatsWindow()
     @State private var filter = StatsFilter()
+    @State private var metric: StatsMetric = .hours
     @State private var showFilters = false
-
-    private var stats: Statistics {
-        Statistics.compute(flights: store.flights, period: period, filter: filter,
-                           categories: StatsFilter.categoryMap(from: validity.aircrafts))
-    }
-
-    private func rangeText(_ r: ClosedRange<Date>) -> String {
-        "\(FlightDate.display(r.lowerBound)) → \(FlightDate.display(r.upperBound))"
-    }
 
     var body: some View {
         NavigationStack {
-            let s = stats
+            let now = Date()
+            let categories = StatsFilter.categoryMap(from: validity.aircrafts)
+            let reference = window.reference(now: now)
+            let flights = Statistics.select(flights: store.flights, period: window.period, now: reference, filter: filter, categories: categories)
+            let s = Statistics.compute(flights: store.flights, period: window.period, now: reference, filter: filter, categories: categories)
             ScrollView {
-                VStack(spacing: 16) {
-                    Picker("Période", selection: $period) {
-                        ForEach(StatsPeriod.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .disabled(filter.dateRange != nil)       // la période personnalisée du filtre la remplace
+                VStack(spacing: 14) {
+                    StatsPeriodBar(window: $window, customRange: $filter.dateRange, dates: store.flights.compactMap(\.dateValue), now: now)
+                    StatsFilterBar(filter: $filter, options: StatsFilterOptions(flights: store.flights, aircrafts: validity.aircrafts))
 
-                    if filter.isActive { activeFilters }
-
-                    if s.flightCount == 0 {
+                    if flights.isEmpty {
                         ContentUnavailableView {
-                            Label(filter.isActive ? "Aucun vol ne correspond aux filtres" : "Aucun vol sur cette période",
+                            Label(filter.criteriaCount > 0 ? "Aucun vol ne correspond aux filtres" : "Aucun vol sur cette période",
                                   systemImage: "chart.bar")
                         } actions: {
-                            if filter.isActive { Button("Réinitialiser les filtres") { filter = StatsFilter() } }
+                            if filter.criteriaCount > 0 { Button("Réinitialiser les filtres") { filter = StatsFilter(dateRange: filter.dateRange) } }
                         }
                         .padding(.top, 40)
                     } else {
-                        totalCard(s)
-                        chartCard(s)
-                        landingsCard(s)
-                        if !s.byAircraft.isEmpty { aircraftCard(s) }
-                        if !s.byAirport.isEmpty { airportsCard(s) }
+                        StatsTiles(totals: s.totals, previous: previousTotals(now: now, categories: categories), metric: $metric,
+                                   caption: comparisonCaption(now: now))
+                        StatsChartCard(stats: s, previous: previousSeries(now: now, categories: categories), metric: metric,
+                                       axis: filter.dateRange == nil ? window.axis(now: now) : nil, names: seriesNames(now: now),
+                                       openMonth: openMonth)
+                        if sizeClass != .compact {
+                            HStack(alignment: .top, spacing: 14) {
+                                StatsDetailCard(stats: s)
+                                StatsRankingCard(flights: flights, metric: metric, filter: $filter)
+                            }
+                        } else {
+                            StatsRankingCard(flights: flights, metric: metric, filter: $filter)
+                            StatsDetailCard(stats: s)
+                        }
+                        NavigationLink(value: StatsFlightsRoute(ids: flights.map(\.uuid))) {
+                            HStack {
+                                Label("Voir les vols de la sélection", systemImage: "list.bullet")
+                                Spacer()
+                                Text("\(flights.count)").foregroundStyle(.secondary).monospacedDigit()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                            .padding()
+                            .cardBackground()
+                        }
                     }
                 }
                 .padding()
+                .desktopPlainControls()
             }
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle("Statistiques")
             .aircraftDestinations()
+            .navigationDestination(for: StatsFlightsRoute.self) { StatsFlightsList(ids: $0.ids) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showFilters = true } label: {
-                        Image(systemName: filter.isActive ? "line.3.horizontal.decrease.circle.fill"
+                        Image(systemName: filter.criteriaCount > 0 ? "line.3.horizontal.decrease.circle.fill"
                                                           : "line.3.horizontal.decrease.circle")
                     }
-                    .accessibilityLabel(filter.isActive ? "Filtres (\(filter.activeCount) actifs)" : "Filtres")
+                    .accessibilityLabel(filter.criteriaCount > 0 ? "Filtres (\(filter.criteriaCount) actifs)" : "Filtres")
                 }
             }
             .sheet(isPresented: $showFilters) {
-                StatsFilterSheet(filter: $filter, flights: store.flights, aircrafts: validity.aircrafts, period: period)
+                StatsFilterSheet(filter: $filter, flights: store.flights, aircrafts: validity.aircrafts, period: window.period, reference: reference)
                     .presentationDetents([.large])
             }
         }
     }
 
-    /// Pastilles des critères actifs ; un appui sur ✕ retire le critère
-    private var activeFilters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(filter.summary(dateText: rangeText), id: \.criterion) { item in
-                    Button {
-                        filter.clear(item.criterion)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(item.label).lineLimit(1)
-                            Image(systemName: "xmark.circle.fill").imageScale(.small)
-                        }
-                        .font(.footnote.weight(.medium))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(.tint.opacity(0.18), in: Capsule())
-                        .foregroundStyle(.tint)
-                    }
-                    .accessibilityLabel("Retirer le filtre \(item.label)")
-                }
-                if filter.activeCount > 1 {
-                    Button("Tout effacer") { filter = StatsFilter() }.font(.footnote)
-                }
-            }
+    // MARK: - Comparaison avec la période précédente
+
+    private func previousTotals(now: Date, categories: [String: Set<String>]) -> StatsTotals? {
+        let cal = StatsWindow.calendar
+        // dates libres : les mêmes dates, un an avant
+        let custom = filter.dateRange.flatMap { r -> ClosedRange<Date>? in
+            guard let from = cal.date(byAdding: .year, value: -1, to: r.lowerBound), let to = cal.date(byAdding: .year, value: -1, to: r.upperBound) else { return nil }
+            return from...max(from, to)
+        }
+        guard let range = filter.dateRange == nil ? window.previousRange(now: now) : custom else { return nil }
+        var f = filter; f.dateRange = range
+        var t = StatsTotals()
+        for flight in Statistics.select(flights: store.flights, period: .all, filter: f, categories: categories) { t.add(flight) }
+        return t.flights > 0 ? t : nil
+    }
+
+    /// Série de la période précédente, entière, ramenée aux dates de la période affichée
+    private func previousSeries(now: Date, categories: [String: Set<String>]) -> [Statistics.Bucket] {
+        guard filter.dateRange == nil, window.period != .all else { return [] }
+        var w = window; w.offset -= 1
+        // le mois ou l'année précédents sont pris en entier, même si la période affichée est en cours
+        let s = Statistics.compute(flights: store.flights, period: w.period, now: w.reference(now: now), filter: filter, categories: categories)
+        guard s.flightCount > 0 else { return [] }
+        let cal = StatsWindow.calendar, unit: Calendar.Component = window.period == .thisMonth ? .month : .year
+        return s.series.compactMap { b in
+            guard let d = cal.date(byAdding: unit, value: 1, to: b.date),
+                  cal.component(.day, from: d) == cal.component(.day, from: b.date) else { return nil }   // pas de 31 dans le mois affiché
+            return Statistics.Bucket(date: d, totals: b.totals)
         }
     }
 
-    // MARK: - Cartes
-
-    private func totalCard(_ s: Statistics) -> some View {
-        Card("Temps de vol") {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(Duration.display(s.totalMinutes)).font(.largeTitle.bold())
-                    Text("\(s.flightCount) vols") + Text(" · ") + Text("moyenne \(Duration.display(s.averageMinutes))")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Chart {
-                    SectorMark(angle: .value("Jour", s.dayMinutes), innerRadius: .ratio(0.62))
-                        .foregroundStyle(.blue)
-                    SectorMark(angle: .value("Nuit", s.nightMinutes), innerRadius: .ratio(0.62))
-                        .foregroundStyle(.indigo)
-                }
-                .frame(width: 80, height: 80)
-                .opacity(s.totalMinutes > 0 ? 1 : 0.2)
-            }
-            Divider()
-            line("Jour", s.dayMinutes, share: s.totalMinutes, color: .blue)
-            line("Nuit", s.nightMinutes, share: s.totalMinutes, color: .indigo)
-            if s.ifrMinutes > 0 { line("IFR", s.ifrMinutes, share: s.totalMinutes, color: .teal) }
-            if s.picMinutes > 0 { line("Commandant de bord", s.picMinutes, share: s.totalMinutes, color: .orange) }
-            if s.dualMinutes > 0 { line("Double commande", s.dualMinutes, share: s.totalMinutes, color: Theme.success) }
-            if s.distance > 0 {
-                HStack { Text("Distance").foregroundStyle(.secondary); Spacer(); Text("\(Int(s.distance.rounded())) NM") }
-                    .font(.subheadline)
-            }
-        }
+    private func seriesNames(now: Date) -> (current: String, previous: String) {
+        guard filter.dateRange == nil, window.period != .all else { return ("", "") }
+        var w = window; w.offset -= 1
+        return (window.title(now: now), w.title(now: now))
     }
 
-    private func line(_ label: LocalizedStringKey, _ minutes: Int, share total: Int, color: Color) -> some View {
-        HStack {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(label).foregroundStyle(.secondary)
-            Spacer()
-            Text(Duration.display(minutes)).monospacedDigit()
-            Text(total > 0 ? "\(Int((Double(minutes) / Double(total) * 100).rounded())) %" : "—")
-                .foregroundStyle(.secondary).monospacedDigit().frame(width: 52, alignment: .trailing)
-        }
-        .font(.subheadline)
+    private func comparisonCaption(now: Date) -> String {
+        if filter.dateRange != nil { return String(localized: "Par rapport aux mêmes dates, un an avant") }
+        let name = seriesNames(now: now).previous
+        return window.offset == 0 && window.period != .last12
+            ? String(localized: "Par rapport à \(name), à la même date") : String(localized: "Par rapport à \(name)")
     }
 
-    private func chartCard(_ s: Statistics) -> some View {
-        let unit: Calendar.Component = switch s.granularity { case .day: .day; case .month: .month; case .year: .year }
-        let title: LocalizedStringKey = switch s.granularity { case .day: "Heures de vol par jour"; case .month: "Heures de vol par mois"
-                                           case .year: "Heures de vol par an" }
-        return Card(title) {
-            Chart(s.series) { bucket in
-                BarMark(x: .value("Date", bucket.date, unit: unit),
-                        y: .value("Heures", Double(bucket.minutes) / 60))
-                .foregroundStyle(.blue.gradient)
-                .cornerRadius(3)
-            }
-            .chartXAxis {
-                switch s.granularity {
-                case .day:
-                    AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                        AxisGridLine(); AxisValueLabel(format: .dateTime.day().locale(.current))
-                    }
-                case .month:
-                    AxisMarks(values: .stride(by: .month)) { _ in
-                        AxisValueLabel(format: .dateTime.month(.narrow).locale(.current))
-                    }
-                case .year:
-                    AxisMarks(values: .stride(by: .year)) { _ in
-                        AxisValueLabel(format: .dateTime.year(.twoDigits).locale(.current))
-                    }
-                }
-            }
-            .chartYAxis { AxisMarks { AxisGridLine(); AxisValueLabel() } }
-            .chartYAxisLabel("h", position: .topLeading)
-            .frame(height: 170)
-        }
+    /// Ouvre le mois touché dans le graphique
+    private func openMonth(_ date: Date) {
+        let cal = StatsWindow.calendar
+        let months = cal.dateComponents([.month], from: cal.startOfMonth(for: Date()), to: cal.startOfMonth(for: date)).month ?? 0
+        filter.dateRange = nil
+        window = StatsWindow(period: .thisMonth, offset: min(0, months))
     }
+}
 
-    private func landingsCard(_ s: Statistics) -> some View {
-        Card("Atterrissages") {
-            HStack {
-                metric("Jour", "\(s.dayLandings)", icon: "sun.max.fill", color: .orange)
-                metric("Nuit", "\(s.nightLandings)", icon: "moon.fill", color: .indigo)
-                metric("Total", "\(s.landings)", icon: "arrow.down.to.line", color: .blue)
-            }
-        }
-    }
+/// Vols de la sélection, du plus récent au plus ancien
+private struct StatsFlightsList: View {
+    let ids: [String]
+    @Environment(FlightStore.self) private var store
 
-    private func metric(_ title: LocalizedStringKey, _ value: String, icon: String, color: Color) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon).foregroundStyle(color)
-            Text(value).font(.title2.bold())
-            Text(title).font(.caption).foregroundStyle(.secondary)
+    var body: some View {
+        let wanted = Set(ids)
+        List(store.flights.filter { wanted.contains($0.uuid) }) { flight in
+            NavigationLink(value: FlightRoute(id: flight.uuid)) { FlightRow(flight: flight) }
         }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func aircraftCard(_ s: Statistics) -> some View {
-        let top = Array(s.byAircraft.prefix(8))
-        return Card("Par aéronef") {
-            Chart(top) { item in
-                BarMark(x: .value("Heures", Double(item.minutes) / 60), y: .value("Aéronef", item.label))
-                    .foregroundStyle(.blue.gradient)
-                    .annotation(position: .trailing) {
-                        Text(Duration.display(item.minutes)).font(.caption2).foregroundStyle(.secondary)
-                    }
-            }
-            .chartXAxis(.hidden)
-            .chartYScale(domain: top.map(\.label))
-            .frame(height: CGFloat(top.count) * 34 + 8)
-            if s.byAircraft.count > top.count {
-                Text("+ \(s.byAircraft.count - top.count) autres aéronefs").font(.caption).foregroundStyle(.secondary)
-            }
-            NavigationLink(value: AircraftRoute.list) {
-                Label("Tous les aéronefs", systemImage: "airplane").font(.subheadline)
-            }
-        }
-    }
-
-    private func airportsCard(_ s: Statistics) -> some View {
-        Card("Aéroports les plus fréquentés") {
-            ForEach(s.byAirport.prefix(8)) { airport in
-                HStack {
-                    Text(airport.code).font(.subheadline.monospaced())
-                    Spacer()
-                    Text("\(airport.count) passages").foregroundStyle(.secondary)
-                }
-                .font(.subheadline)
-            }
-        }
+        .themedPage()
+        .navigationTitle("Vols de la sélection")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

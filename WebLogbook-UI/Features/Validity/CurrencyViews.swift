@@ -60,7 +60,7 @@ struct CurrencyDetailView: View {
     var body: some View {
         if let item = validity.currencyItems(flights: store.flights).first(where: { $0.rule.uuid == ruleID }) {
             let rule = item.rule
-            List {
+            PageList {
                 Section {
                     HStack {
                         Image(systemName: item.level.icon).font(.title).foregroundStyle(item.level.color)

@@ -12,7 +12,7 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            PageList {
                 if let date = store.cachedAt {
                     Section { OfflineBanner(date: date) }
                 }
@@ -40,6 +40,7 @@ struct ProfileView: View {
                     NavigationLink(value: AircraftRoute.list) {
                         LabeledContent("Aéronefs", value: aircraftStore.hasLoaded ? "\(aircraftStore.aircrafts.count)" : "")
                     }
+                    .desktopRowLink()
                     LabeledContent("Vols", value: "\(store.flights.count)")
                     LabeledContent("Heures de vol", value: Duration.display(store.totalMinutes))
                     LabeledContent("Dont de nuit", value: Duration.display(store.nightMinutes))

@@ -103,6 +103,7 @@ struct CurrencyFormView: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .desktopSheetSize()
             .themedPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { hasChanges ? (confirmDiscard = true) : dismiss() } }

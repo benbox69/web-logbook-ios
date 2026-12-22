@@ -104,6 +104,7 @@ struct FlightFormView: View {
                 .task { await store.loadSelfPICLabel(); refreshAutoFill() }
             .themedPage()
             .navigationBarTitleDisplayMode(.inline)
+            .desktopSheetSize()
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

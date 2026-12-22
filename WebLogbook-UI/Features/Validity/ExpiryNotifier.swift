@@ -62,7 +62,7 @@ final class ExpiryNotifier {
     func sync(_ planned: [PlannedNotification]) async {
         guard isEnabled else { return }
         await refreshStatus()
-        guard authorization == .authorized || authorization == .provisional || authorization == .ephemeral
+        guard authorization == .authorized || authorization == .provisional || authorization.isEphemeral
                 || authorization == .notDetermined else { return }
         center.removePendingNotificationRequests(withIdentifiers: await ownPending().map(\.identifier))
         for p in planned {
@@ -75,5 +75,15 @@ final class ExpiryNotifier {
             try? await center.add(UNNotificationRequest(identifier: p.id, content: content, trigger: trigger))
         }
         scheduledCount = await ownPending().count
+    }
+}
+
+private extension UNAuthorizationStatus {
+    var isEphemeral: Bool {
+        #if os(iOS)
+        self == .ephemeral
+        #else
+        false
+        #endif
     }
 }

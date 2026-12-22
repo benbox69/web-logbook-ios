@@ -16,7 +16,7 @@ struct ValidityView: View {
     var body: some View {
         NavigationStack(path: $path) {
             let items = validity.currencyItems(flights: store.flights)
-            List {
+            PageList {
                 if let date = validity.cachedAt {
                     Section { OfflineBanner(date: date) }
                 }
@@ -35,11 +35,12 @@ struct ValidityView: View {
                                   systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         }
                     }
+                    .desktopSection(.banner)
                 }
                 if !items.isEmpty {
                     Section {
                         ForEach(items) { item in
-                            NavigationLink(value: ValidityRoute.currency(item.rule.uuid)) { CurrencyRow(item: item) }
+                            NavigationLink(value: ValidityRoute.currency(item.rule.uuid)) { CurrencyRow(item: item) }.desktopRowLink()
                         }
                     } header: {
                         Text("Currency")
@@ -51,13 +52,15 @@ struct ValidityView: View {
                                   systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         }
                     }
+                    .desktopSection(.tiles)
                 }
                 if !validity.licenses.isEmpty {
                     Section("Licences et qualifications") {
                         ForEach(validity.licenses) { license in
-                            NavigationLink(value: ValidityRoute.license(license.uuid)) { LicenseRow(license: license) }
+                            NavigationLink(value: ValidityRoute.license(license.uuid)) { LicenseRow(license: license) }.desktopRowLink()
                         }
                     }
+                    .desktopSection(.tiles)
                 }
             }
             .navigationTitle("Licences et currency")

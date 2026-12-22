@@ -41,6 +41,14 @@ struct AircraftsView: View {
     private enum Page: Hashable { case aircraft, types }
     @State private var page: Page = .aircraft
 
+    /// Sur Mac, la place permet d'afficher les aéronefs et leurs types ensemble
+    #if os(macOS)
+    private let showsAircraft = true, showsTypes = true
+    #else
+    private var showsAircraft: Bool { page == .aircraft }
+    private var showsTypes: Bool { page == .types }
+    #endif
+
     private func sorted(_ list: [AircraftRecord], usage: [String: AircraftUsage]) -> [AircraftRecord] {
         switch sort {
         case .registration: return list.sorted { $0.reg < $1.reg }
@@ -56,8 +64,9 @@ struct AircraftsView: View {
 
     var body: some View {
         let usage = AircraftUsage.byRegistration(store.flights)
-        List {
+        PageList {
             if let date = aircraftStore.cachedAt { Section { OfflineBanner(date: date) } }
+            #if !os(macOS)
             Section {
                 Picker("Page", selection: $page) {
                     Text("Aéronefs").tag(Page.aircraft)
@@ -66,30 +75,36 @@ struct AircraftsView: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("aircraft-page")
             }
-            if page == .aircraft {
+            #endif
+            if showsAircraft {
                 if !aircraftStore.aircrafts.isEmpty {
                     Section {
                         Picker("Tri", selection: $sort) { ForEach(Sort.allCases) { Text($0.label).tag($0) } }
                             .pickerStyle(.segmented)
+                            .desktopLabelsHidden().desktopMaxWidth(300)
                     }
+                    .desktopSection(.bare)
                     Section("Aéronefs (\(aircraftStore.aircrafts.count))") {
                         ForEach(sorted(aircraftStore.aircrafts, usage: usage)) { a in
-                            NavigationLink(value: AircraftRoute.aircraft(a.reg)) { AircraftRow(aircraft: a, usage: usage[a.reg]) }
+                            NavigationLink(value: AircraftRoute.aircraft(a.reg)) { AircraftRow(aircraft: a, usage: usage[a.reg]) }.desktopRowLink()
                         }
                     }
+                    .desktopSection(.tiles)
                 }
-            } else {
+            }
+            if showsTypes {
                 if let message = aircraftStore.typesError {
                     Section { Label("Types et catégories indisponibles : \(message)", systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.footnote) }
                 }
                 if !aircraftStore.types.isEmpty {
                     Section {
                         ForEach(aircraftStore.types) { t in
-                            NavigationLink(value: AircraftRoute.type(t.model)) { TypeRow(type: t) }
+                            NavigationLink(value: AircraftRoute.type(t.model)) { TypeRow(type: t) }.desktopRowLink()
                         }
                     } header: { Text("Types et catégories") } footer: {
                         Text("Les catégories servent aux filtres de currency et de statistiques.")
                     }
+                    .desktopSection(.tiles)
                 } else if aircraftStore.hasLoaded, aircraftStore.typesError == nil {
                     Section { Text("Aucun type").foregroundStyle(.secondary) }
                 }

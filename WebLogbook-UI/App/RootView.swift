@@ -11,6 +11,15 @@ struct RootView: View {
     @Environment(ExpiryNotifier.self) private var notifier
     @Environment(\.scenePhase) private var scenePhase
 
+    /// iOS masque le logbook dès que l'app quitte le premier plan ; sur Mac, perdre le focus ne doit pas le cacher
+    private var hidesWhenInactive: Bool {
+        #if os(macOS)
+        false
+        #else
+        true
+        #endif
+    }
+
     var body: some View {
         Group {
             switch session.state {
@@ -27,7 +36,7 @@ struct RootView: View {
             await session.restore()
         }
         // verrouillage : le logbook est masqué tant que l'app est verrouillée ou hors du premier plan (aperçu multitâche)
-        .overlay { if lock.isEnabled && (lock.isLocked || scenePhase != .active) { LockView() } }
+        .overlay { if lock.isEnabled && (lock.isLocked || (hidesWhenInactive && scenePhase != .active)) { LockView() } }
         .onChange(of: scenePhase) { _, phase in lock.scenePhaseChanged(phase) }
         .onChange(of: session.state) { _, newValue in
             guard newValue == .loggedOut else { return }
@@ -57,12 +66,27 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            Tab("Mes vols", systemImage: "airplane", value: 0) { FlightsView() }
-            Tab("Carte", systemImage: "map", value: 1) { FlightMapView() }
-            Tab("Statistiques", systemImage: "chart.bar.xaxis", value: 2) { StatisticsView() }
-            Tab("Licences", systemImage: "checkmark.seal", value: 3) { ValidityView() }
-            Tab("Profil", systemImage: "person", value: 4) { ProfileView() }
+            Tab("Mes vols", systemImage: "airplane", value: 0) {
+                #if os(macOS)
+                FlightsMacView().desktopTextSize()
+                #else
+                FlightsView()
+                #endif
+            }
+            Tab("Carte", systemImage: "map", value: 1) { FlightMapView().desktopTextSize() }
+            Tab("Statistiques", systemImage: "chart.bar.xaxis", value: 2) { StatisticsView().desktopTextSize() }
+            #if os(macOS)
+            // la barre latérale a la place d'un accès direct (sur iOS : Profil > Aéronefs)
+            Tab("Aéronefs", systemImage: "airplane.circle", value: 5) {
+                NavigationStack { AircraftsView().aircraftDestinations() }.desktopTextSize()
+            }
+            #endif
+            Tab("Licences", systemImage: "checkmark.seal", value: 3) { ValidityView().desktopTextSize() }
+            Tab("Profil", systemImage: "person", value: 4) { ProfileView().desktopTextSize() }
         }
+        #if os(macOS)
+        .tabViewStyle(.sidebarAdaptable)
+        #endif
         // les vols alimentent tous les onglets : on les charge ici, pas dans l'un d'eux
         .task { await validity.load() }
         // rappels d'échéance : recalculés quand les vols, licences ou règles changent (pas sur des données hors ligne)

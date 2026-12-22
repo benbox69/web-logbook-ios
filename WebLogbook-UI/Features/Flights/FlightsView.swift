@@ -127,7 +127,7 @@ struct SummaryCard: View {
             Spacer()
         }
         .padding()
-        .background(.background, in: RoundedRectangle(cornerRadius: 16))
+        .cardBackground()
         .padding(.vertical, 4)
     }
 }
@@ -135,25 +135,41 @@ struct SummaryCard: View {
 struct FlightRow: View {
     let flight: Flight
 
+    // Mac : l'écran est grand et le texte système y est plus petit que sur iPhone
+    #if os(macOS)
+    private let routeFont = Font.system(size: 15, weight: .semibold)
+    private let dateFont = Font.system(size: 13)
+    private let detailFont = Font.system(size: 12)
+    private let durationFont = Font.system(size: 15, weight: .medium)
+    #else
+    private let routeFont = Font.headline
+    private let dateFont = Font.caption
+    private let detailFont = Font.caption
+    private let durationFont = Font.body
+    #endif
+
     var body: some View {
         HStack {
             Image(systemName: flight.isSimulator ? "gauge.with.dots.needle.67percent" : "airplane").foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 3) {
-                Text(flight.route).font(.headline)
-                Text(flight.dateValue?.shortText ?? flight.date).font(.caption)
+                Text(flight.route).font(routeFont)
+                Text(flight.dateValue?.shortText ?? flight.date).font(dateFont)
                 if !flight.aircraft.model.isEmpty || !flight.aircraft.reg.isEmpty {
                     Text("\(flight.aircraft.model) (\(flight.aircraft.reg))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(detailFont).foregroundStyle(.secondary)
                 }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 3) {
-                Text(Duration.display(flight.totalMinutes)).monospacedDigit()
+                Text(Duration.display(flight.totalMinutes)).font(durationFont).monospacedDigit()
                 if flight.nightMinutes > 0 || flight.landings.night > 0 {
                     Image(systemName: "moon.fill").font(.caption).foregroundStyle(.indigo)
                 }
             }
         }
         .padding(.vertical, 2)
+        #if os(macOS)
+        .padding(.vertical, 3)
+        #endif
     }
 }

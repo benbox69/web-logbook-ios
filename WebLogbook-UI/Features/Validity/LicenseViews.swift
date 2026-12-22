@@ -41,7 +41,7 @@ struct LicenseDetailView: View {
 
     var body: some View {
         if let license = validity.licenses.first(where: { $0.uuid == licenseID }) {
-            List {
+            PageList {
                 Section {
                     LabeledContent("Catégorie", value: license.category)
                     LabeledContent("Numéro", value: license.number)

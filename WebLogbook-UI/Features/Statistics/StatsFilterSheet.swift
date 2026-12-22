@@ -6,21 +6,22 @@ struct StatsFilterSheet: View {
     let flights: [Flight]
     let aircrafts: [AircraftRecord]
     let period: StatsPeriod
+    let reference: Date          // date depuis laquelle la période est vue
 
     @Environment(\.dismiss) private var dismiss
     private let options: StatsFilterOptions
     private let categories: [String: Set<String>]
 
-    init(filter: Binding<StatsFilter>, flights: [Flight], aircrafts: [AircraftRecord], period: StatsPeriod) {
+    init(filter: Binding<StatsFilter>, flights: [Flight], aircrafts: [AircraftRecord], period: StatsPeriod, reference: Date) {
         _filter = filter
-        self.flights = flights; self.aircrafts = aircrafts; self.period = period
+        self.flights = flights; self.aircrafts = aircrafts; self.period = period; self.reference = reference
         options = StatsFilterOptions(flights: flights, aircrafts: aircrafts)
         categories = StatsFilter.categoryMap(from: aircrafts)
     }
 
     /// Nombre de vols retenus avec les filtres actuels (et la période)
     private var matchingCount: Int {
-        Statistics.compute(flights: flights, period: period, filter: filter, categories: categories).flightCount
+        Statistics.select(flights: flights, period: period, now: reference, filter: filter, categories: categories).count
     }
 
     var body: some View {
@@ -56,19 +57,6 @@ struct StatsFilterSheet: View {
                 }
 
                 Section {
-                    Toggle("Période personnalisée", isOn: customRangeOn)
-                    if let range = filter.dateRange {
-                        DatePicker("Du", selection: startBinding(range), displayedComponents: .date)
-                        DatePicker("Au", selection: endBinding(range), displayedComponents: .date)
-                    }
-                } header: {
-                    Text("Dates")
-                } footer: {
-                    Text(filter.dateRange == nil ? "Sinon, la période choisie en haut de la page s'applique."
-                                                  : "Remplace la période choisie en haut de la page.")
-                }
-
-                Section {
                     Label("\(matchingCount) vols correspondent",
                           systemImage: matchingCount == 0 ? "exclamationmark.circle" : "checkmark.circle")
                         .foregroundStyle(matchingCount == 0 ? .orange : .secondary)
@@ -76,38 +64,15 @@ struct StatsFilterSheet: View {
             }
             .navigationTitle("Filtres")
             .navigationBarTitleDisplayMode(.inline)
+            .desktopSheetSize()
             .themedPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Réinitialiser") { filter = StatsFilter() }.disabled(!filter.isActive)
+                    Button("Réinitialiser") { filter = StatsFilter(dateRange: filter.dateRange) }.disabled(filter.criteriaCount == 0)
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.bold() }
             }
         }
-    }
-
-    // MARK: - Période personnalisée
-
-    private var customRangeOn: Binding<Bool> {
-        Binding(
-            get: { filter.dateRange != nil },
-            set: { on in
-                guard on else { filter.dateRange = nil; return }
-                // par défaut : de la date du plus ancien vol à celle du plus récent
-                let dates = flights.compactMap(\.dateValue)
-                let end = dates.max() ?? Date()
-                let start = dates.min() ?? Calendar(identifier: .gregorian).date(byAdding: .year, value: -1, to: end) ?? end
-                filter.dateRange = start...end
-            })
-    }
-
-    private func startBinding(_ range: ClosedRange<Date>) -> Binding<Date> {
-        Binding(get: { range.lowerBound },
-                set: { filter.dateRange = $0...max($0, range.upperBound) })
-    }
-    private func endBinding(_ range: ClosedRange<Date>) -> Binding<Date> {
-        Binding(get: { range.upperBound },
-                set: { filter.dateRange = min($0, range.lowerBound)...$0 })
     }
 }
 
@@ -163,6 +128,7 @@ private struct MultiSelectList: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+            .desktopSheetSize()
         .themedPage()
         .searchable(text: $search, prompt: "Rechercher")
         .toolbar {

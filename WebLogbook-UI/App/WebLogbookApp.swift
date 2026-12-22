@@ -31,6 +31,12 @@ struct WebLogbookApp: App {
                 .environment(notifier)
                 .environment(aircraftStore)
                 .preferredColorScheme(AppearancePreference(rawValue: appearance)?.scheme)
+                #if os(macOS)
+                .frame(minWidth: 900, minHeight: 600)
+                #endif
         }
+        #if os(macOS)
+        .defaultSize(width: 1240, height: 800)
+        #endif
     }
 }
